@@ -1,0 +1,30 @@
+# DeadInternetRouter — OPENROUTER stack: just the proxy; text comes from OpenRouter.
+# No GPU, no LocalAI. Set your OpenRouter key as OPENAI_API_KEY in .env.
+# Browser proxy -> localhost:${DIR_PROXY_PORT:-8899}; trust ./certs/mitmproxy-ca-cert.pem.
+#
+#   just stack-up openrouter
+#
+# (equivalently: docker compose -f docker-compose.openrouter.yml up -d --build)
+
+services:
+  proxy:
+    build: .
+    image: deadinternetrouter:latest
+    container_name: dir-proxy
+    environment:
+      - OPENAI_BASE_URL=${OPENROUTER_BASE_URL:-https://openrouter.ai/api/v1}
+      - OPENAI_API_KEY=${OPENAI_API_KEY:?Set OPENAI_API_KEY (your OpenRouter key) in .env}
+      - OPENAI_MODEL=${OPENAI_MODEL:-anthropic/claude-haiku-4.5}
+      - DIR_CACHE_PATH=/data/cache.db
+      - DIR_MAX_TOKENS=${DIR_MAX_TOKENS:-8000}
+      - DIR_TEMPERATURE=${DIR_TEMPERATURE:-0.8}
+      - DIR_PASSTHROUGH_HOSTS=${DIR_PASSTHROUGH_HOSTS:-}
+    ports:
+      - "${DIR_PROXY_PORT:-8899}:8899"
+    volumes:
+      - ./certs:/certs        # mitmproxy CA — trust ./certs/mitmproxy-ca-cert.pem
+      - dir-cache:/data       # generated-page cache
+    restart: unless-stopped
+
+volumes:
+  dir-cache:

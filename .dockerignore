@@ -1,0 +1,11 @@
+.git
+.venv
+.env
+.env.local
+certs/
+cache.db
+cache.db-wal
+cache.db-shm
+__pycache__/
+**/__pycache__/
+*.pyc

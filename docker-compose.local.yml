@@ -1,0 +1,52 @@
+# DeadInternetRouter — FULLY LOCAL stack: the proxy + LocalAI (Gemma) on your GPU.
+# Nothing leaves your machine. Browser proxy -> localhost:${DIR_PROXY_PORT:-8899};
+# trust ./certs/mitmproxy-ca-cert.pem for HTTPS.
+#
+#   just stack-up local        # (default) build + start
+#   just models-install        # first time only: download the text model
+#
+# (equivalently: docker compose -f docker-compose.local.yml up -d --build)
+
+services:
+  localai:
+    image: ${LOCALAI_IMAGE:-localai/localai:latest-gpu-nvidia-cuda-12}
+    container_name: dir-localai
+    environment:
+      - SINGLE_ACTIVE_BACKEND=true
+    ports:
+      - "${LOCALAI_PORT:-8081}:8080"   # exposed so `just models-install` can reach it
+    volumes:
+      - localai-models:/models
+      - localai-backends:/backends
+    gpus: all
+    restart: unless-stopped
+
+  proxy:
+    build: .
+    image: deadinternetrouter:latest
+    container_name: dir-proxy
+    depends_on:
+      - localai
+    environment:
+      # The proxy talks to LocalAI over the compose network (not via itself).
+      - OPENAI_BASE_URL=http://localai:8080/v1
+      - OPENAI_API_KEY=local
+      - OPENAI_MODEL=${LOCAL_MODEL:-gemma-4-e2b-it}
+      - DIR_CACHE_PATH=/data/cache.db
+      - DIR_MAX_TOKENS=${DIR_MAX_TOKENS:-8000}
+      - DIR_TEMPERATURE=${DIR_TEMPERATURE:-0.8}
+      - DIR_PASSTHROUGH_HOSTS=${DIR_PASSTHROUGH_HOSTS:-}
+    ports:
+      - "${DIR_PROXY_PORT:-8899}:8899"
+    volumes:
+      - ./certs:/certs        # mitmproxy CA — trust ./certs/mitmproxy-ca-cert.pem
+      - dir-cache:/data       # generated-page cache
+    restart: unless-stopped
+
+volumes:
+  # Reuse the model/backend volumes created by `just models-install`.
+  localai-models:
+    external: true
+  localai-backends:
+    external: true
+  dir-cache:
